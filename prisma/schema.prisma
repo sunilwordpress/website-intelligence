@@ -1,0 +1,110 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Site {
+  id        String    @id @default(cuid())
+  name      String
+  domain    String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  sessions  Session[]
+  pages     Page[]
+  events    Event[]
+
+  @@unique([domain])
+}
+
+model Visitor {
+  id        String    @id @default(cuid())
+  anonymousId String  @unique
+  createdAt DateTime  @default(now())
+  sessions  Session[]
+  events    Event[]
+}
+
+model Session {
+  id        String    @id
+  siteId    String
+  visitorId String
+  startedAt DateTime  @default(now())
+  endedAt   DateTime?
+  referrer  String?
+  userAgent String?
+  site      Site      @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  visitor   Visitor   @relation(fields: [visitorId], references: [id], onDelete: Cascade)
+  events    Event[]
+
+  @@index([siteId, startedAt])
+  @@index([visitorId])
+}
+
+model Page {
+  id        String   @id @default(cuid())
+  siteId    String
+  path      String
+  title     String?
+  createdAt DateTime @default(now())
+  site      Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  events    Event[]
+
+  @@unique([siteId, path])
+}
+
+model Event {
+  id          String    @id @default(cuid())
+  siteId      String
+  visitorId   String
+  sessionId   String
+  pageId      String?
+  type        EventType
+  occurredAt  DateTime
+  url         String
+  path        String
+  properties  Json
+  receivedAt  DateTime  @default(now())
+  site        Site      @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  visitor     Visitor   @relation(fields: [visitorId], references: [id], onDelete: Cascade)
+  session     Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  page        Page?     @relation(fields: [pageId], references: [id], onDelete: SetNull)
+  webVital    WebVital?
+  conversion  Conversion?
+
+  @@index([siteId, occurredAt])
+  @@index([sessionId, occurredAt])
+  @@index([type])
+}
+
+model WebVital {
+  id        String   @id @default(cuid())
+  eventId   String   @unique
+  name      String
+  value     Float
+  rating    String?
+  createdAt DateTime @default(now())
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+}
+
+model Conversion {
+  id        String   @id @default(cuid())
+  eventId   String   @unique
+  goalId    String
+  value     Float?
+  currency  String?
+  createdAt DateTime @default(now())
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+}
+
+enum EventType {
+  page_view
+  form_interaction
+  cta_click
+  scroll_depth
+  web_vital
+  conversion
+}
